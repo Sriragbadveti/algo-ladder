@@ -28,7 +28,7 @@ test('creates new files and updates existing ones', async () => {
 });
 
 test('page script reports only accepted submissions', async () => {
-  for (const [status, expected] of [['Accepted', 1], ['Wrong Answer', 0]]) {
+  for (const [status, expected, version] of [['Accepted', 1, ''], ['Accepted', 1, 'v2/'], ['Wrong Answer', 0, 'v2/']]) {
     const posted = [];
     const reply = (data) => ({ clone() { return this; }, json: async () => data });
     const window = {
@@ -40,7 +40,7 @@ test('page script reports only accepted submissions', async () => {
     runInNewContext(readFileSync(new URL('../extension/page.js', import.meta.url), 'utf8'), { window, location: { origin: 'https://leetcode.com' }, console, Request: class {} });
     await window.fetch('/problems/two-sum/submit/', { method: 'POST', body: JSON.stringify({ typed_code: 'x', lang: 'java' }) });
     await new Promise((r) => setTimeout(r, 10));
-    await window.fetch('/submissions/detail/7/check/');
+    await window.fetch(`/submissions/detail/7/${version}check/`);
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(posted.length, expected);
   }

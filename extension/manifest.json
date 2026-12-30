@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AlgoLadder Sync",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Pushes accepted LeetCode solutions to your GitHub repository.",
   "permissions": ["storage"],
   "host_permissions": ["https://api.github.com/*"],
