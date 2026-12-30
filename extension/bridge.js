@@ -109,6 +109,8 @@ function launch(host, canvas, rocket) {
 
 window.addEventListener('message', (event) => {
   if (event.source !== window || event.origin !== location.origin || event.data?.source !== 'algoladder') return;
+  // After the extension is reloaded, this old copy can no longer reach it.
+  if (!chrome.runtime?.id) return toast('AlgoLadder was reloaded: refresh this tab, then submit again');
   chrome.runtime.sendMessage({ type: 'solved', solution: event.data.solution }, (reply) => {
     if (reply?.ok) celebrate(reply.repo);
     else toast(`AlgoLadder push failed: ${reply?.error ?? chrome.runtime.lastError?.message}`);
