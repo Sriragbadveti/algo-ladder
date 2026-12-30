@@ -45,3 +45,11 @@ test('page script reports only accepted submissions', async () => {
     assert.equal(posted.length, expected);
   }
 });
+
+test('every listed topic exists in the problem data', () => {
+  const problems = JSON.parse(readFileSync(new URL('../public/problems.json', import.meta.url), 'utf8'));
+  const known = new Set(problems.flatMap((p) => p.topics));
+  const listed = [...readFileSync(new URL('../src/topics.ts', import.meta.url), 'utf8').split('[')[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.equal(listed.length, 73);
+  assert.deepEqual(listed.filter((t) => !known.has(t)), []);
+});

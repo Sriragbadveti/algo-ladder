@@ -75,3 +75,11 @@ export async function fetchCommitDates(): Promise<string[]> {
   }
   return dates;
 }
+
+/** LeetCode-style topic filter: any/all of the picked topics, either matching ("is") or excluding ("is not"). */
+export function matchesTopics(problem: Problem, picked: string[], all: boolean, exclude: boolean) {
+  if (!picked.length) return true;
+  const has = (t: string) => problem.topics.includes(t);
+  const hit = all ? picked.every(has) : picked.some(has);
+  return exclude ? !hit : hit;
+}
