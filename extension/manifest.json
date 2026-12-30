@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "AlgoLadder Sync",
+  "version": "1.0.0",
+  "description": "Pushes accepted LeetCode solutions to your GitHub repository.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://api.github.com/*"],
+  "background": { "service_worker": "background.js" },
+  "options_page": "options.html",
+  "action": { "default_title": "AlgoLadder Sync settings" },
+  "content_scripts": [
+    { "matches": ["https://leetcode.com/*"], "js": ["page.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://leetcode.com/*"], "js": ["bridge.js"], "run_at": "document_start" }
+  ]
+}
