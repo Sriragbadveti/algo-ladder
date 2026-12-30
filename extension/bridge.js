@@ -15,7 +15,9 @@ function celebrate(repo) {
   host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;pointer-events:none';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>
-    .card { position:relative; width:300px; border-radius:20px; background:#fff; color:#171717; text-align:center; overflow:hidden; pointer-events:auto;
+    .dim { position:absolute; inset:0; background:rgba(8,10,18,.55); animation:dim 2s ease forwards; }
+    @keyframes dim { 0%, 100% { opacity:0 } 12%, 88% { opacity:1 } }
+    .card { position:relative; zoom:1.3; width:300px; border-radius:20px; background:#fff; color:#171717; text-align:center; overflow:hidden; pointer-events:auto;
       font:14px/1.5 system-ui, sans-serif; box-shadow:0 30px 70px -20px rgba(0,0,0,.45); animation:life 2s cubic-bezier(.22,1,.36,1) forwards; }
     @keyframes life { 0% { opacity:0; transform:translateY(16px) scale(.96) } 12%, 90% { opacity:1; transform:none } 100% { opacity:0; transform:translateY(-8px) } }
     .sky { position:relative; height:230px; background:linear-gradient(#070b1a, #17213f 65%, #3a3350); }
@@ -24,8 +26,9 @@ function celebrate(repo) {
     h2 { margin:14px 0 0; font-size:17px; font-weight:600; } p { margin:2px 0 16px; color:#737373; font-size:13px; }
     button { position:absolute; z-index:1; top:8px; right:10px; border:0; background:none; color:#aab; font-size:20px; line-height:1; cursor:pointer; padding:4px; }
     button:hover { color:#fff; }
-    @media (prefers-reduced-motion:reduce) { .card { animation:none } }
+    @media (prefers-reduced-motion:reduce) { .card, .dim { animation:none } }
   </style>
+  <div class="dim"></div>
   <div class="card" role="status">
     <button aria-label="Close">×</button>
     <div class="sky"><canvas width="600" height="460"></canvas>
