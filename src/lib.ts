@@ -2,7 +2,7 @@ import languages from './languages.json';
 export type Difficulty = 'Easy' | 'Medium' | 'Hard';
 export interface Problem {
   id: number; title: string; slug: string; difficulty: Difficulty;
-  rating: number | null; acceptance: number; premium: boolean; topics: string[]; langs: number;
+  rating: number | null; acceptance: number; premium: boolean; topics: string[]; langs: number; techniques?: string[];
 }
 
 export const REPO = 'Sriragbadveti/Daily-DSA';
@@ -81,14 +81,14 @@ export interface FilterState {
   all: boolean;
   status: string; statusNot: boolean;
   difficulty: string; difficultyNot: boolean;
-  topics: string[]; topicsNot: boolean;
+  topics: string[]; topicsNot: boolean; techniques: string[];
   language: string; languageNot: boolean;
   premium: boolean;
 }
 
 export const EMPTY: FilterState = {
   all: true, status: '', statusNot: false, difficulty: '', difficultyNot: false,
-  topics: [], topicsNot: false, language: '', languageNot: false, premium: false,
+  topics: [], topicsNot: false, techniques: [], language: '', languageNot: false, premium: false,
 };
 
 const LANGUAGE_BIT = new Map(languages.map(([slug], i) => [slug, 1 << i]));
@@ -98,6 +98,7 @@ export function matches(problem: Problem, f: FilterState, solved: Set<string>) {
   const rows: boolean[] = [];
   if (f.status) rows.push(((f.status === 'Solved') === solved.has(problem.slug)) !== f.statusNot);
   if (f.difficulty) rows.push((problem.difficulty === f.difficulty) !== f.difficultyNot);
+  if (f.techniques?.length) rows.push(f.techniques.some((t) => problem.techniques?.includes(t)));
   if (f.topics.length) {
     const has = (t: string) => problem.topics.includes(t);
     rows.push((f.all ? f.topics.every(has) : f.topics.some(has)) !== f.topicsNot);

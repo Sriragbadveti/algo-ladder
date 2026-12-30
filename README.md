@@ -3,7 +3,7 @@
 Personal rated LeetCode practice, plus a Chrome extension that pushes accepted solutions to
 [Daily-DSA](https://github.com/Sriragbadveti/Daily-DSA).
 
-- Pick topics (with LeetCode-style filters) or get a random problem.
+- Pick techniques or topics (with LeetCode-style filters), or get a random problem. Technique tags come from the write-ups in [doocs/leetcode](https://github.com/doocs/leetcode) (CC BY-SA 4.0) plus a short hand-made list, so they are not exhaustive.
 - "Pick one for me": timed, Elo-rated practice near your level.
 - Solved problems and streak come from the Daily-DSA repo. No login or database.
 
