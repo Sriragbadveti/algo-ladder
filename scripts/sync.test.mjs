@@ -42,7 +42,8 @@ test('page script reports only accepted submissions', async () => {
     await new Promise((r) => setTimeout(r, 10));
     await window.fetch(`/submissions/detail/7/${version}check/`);
     await new Promise((r) => setTimeout(r, 10));
-    assert.equal(posted.length, expected);
+    // An immediate "accepted" for the card, then the solution to push.
+    assert.deepEqual(posted.map((m) => Boolean(m.accepted)), expected ? [true, false] : []);
   }
 });
 

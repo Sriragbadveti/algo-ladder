@@ -1,14 +1,14 @@
 // Passes accepted solutions to the background worker and shows what happened.
-function toast(text) {
+function toast(text, color = '#b3362f') {
   const el = document.createElement('div');
   el.textContent = text;
-  el.style.cssText = `position:fixed;right:16px;bottom:16px;z-index:99999;padding:12px 16px;border-radius:8px;color:#fff;font:14px system-ui;background:#b3362f`;
+  el.style.cssText = `position:fixed;right:16px;bottom:16px;z-index:99999;padding:12px 16px;border-radius:8px;color:#fff;font:14px system-ui;background:${color}`;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 6000);
 }
 
-// A 2-second launch card for a successful push. Shadow DOM keeps LeetCode's styles out.
-function celebrate(repo) {
+// A 2-second launch card, shown as soon as LeetCode accepts. Shadow DOM keeps LeetCode's styles out.
+function celebrate() {
   document.getElementById('algoladder-card')?.remove();
   const host = document.createElement('div');
   host.id = 'algoladder-card';
@@ -46,10 +46,9 @@ function celebrate(repo) {
       <path d="M22 66c-1.500 6-2 14-1.500 22h3c.5-8 0-16-1.500-22z" fill="url(#red)"/>
       <path d="M15 84h14l3 9H12z" fill="#4b5563"/>
     </svg></div>
-    <h2>Solution pushed</h2>
-    <p></p>
+    <h2>Accepted</h2>
+    <p>Pushing to GitHub…</p>
   </div>`;
-  root.querySelector('p').textContent = `Saved to ${repo}`;
   root.querySelector('button').addEventListener('click', () => host.remove());
   document.body.appendChild(host);
   launch(host, root.querySelector('canvas'), root.querySelector('svg'));
@@ -110,12 +109,22 @@ function launch(host, canvas, rocket) {
   requestAnimationFrame(frame);
 }
 
+// Updates the card if it is still up; otherwise confirms with a small message.
+function pushed(repo) {
+  const card = document.getElementById('algoladder-card')?.shadowRoot;
+  if (!card) return toast(`Saved to ${repo}`, '#171717');
+  card.querySelector('h2').textContent = 'Solution pushed';
+  card.querySelector('p').textContent = `Saved to ${repo}`;
+}
+
 window.addEventListener('message', (event) => {
   if (event.source !== window || event.origin !== location.origin || event.data?.source !== 'algoladder') return;
   // After the extension is reloaded, this old copy can no longer reach it.
   if (!chrome.runtime?.id) return toast('AlgoLadder was reloaded: refresh this tab, then submit again');
+  if (event.data.accepted) return celebrate();
   chrome.runtime.sendMessage({ type: 'solved', solution: event.data.solution }, (reply) => {
-    if (reply?.ok) celebrate(reply.repo);
-    else toast(`AlgoLadder push failed: ${reply?.error ?? chrome.runtime.lastError?.message}`);
+    if (reply?.ok) return pushed(reply.repo);
+    document.getElementById('algoladder-card')?.remove();
+    toast(`AlgoLadder push failed: ${reply?.error ?? chrome.runtime.lastError?.message}`);
   });
 });

@@ -1,6 +1,6 @@
 // Runs inside leetcode.com. Watches the site's own submit and result requests.
 (() => {
-  console.info('AlgoLadder Sync 1.0.1 is watching this tab');
+  console.info('AlgoLadder Sync 1.4.0 is watching this tab');
   const originalFetch = window.fetch;
   const pending = new Map(); // submission id -> what was submitted
 
@@ -27,6 +27,8 @@
           pending.delete(check[1]);
           console.info('AlgoLadder Sync: result', result.status_code, result.status_msg);
           if (sent && (result.status_code === 10 || result.status_msg === 'Accepted')) {
+            // Tell the card to launch now; fetching details and pushing take a few seconds.
+            window.postMessage({ source: 'algoladder', accepted: true }, location.origin);
             report(sent, result).catch((e) => console.warn('AlgoLadder Sync: could not report', e));
           }
         }).catch(() => {});
