@@ -1,8 +1,12 @@
 // Builds public/problems.json from two public GitHub datasets.
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const QUESTIONS = 'https://raw.githubusercontent.com/Zanger67/leetcode-question-data/main/data/leetcode.json';
 const RATINGS = 'https://raw.githubusercontent.com/zerotrac/leetcode_problem_rating/main/ratings.txt';
+
+// Which languages each problem accepts, stored as one bit per entry in src/languages.json.
+const DETAILS = 'https://raw.githubusercontent.com/noworneverev/leetcode-api/main/data/leetcode_questions.json';
+const LANGUAGES = JSON.parse(readFileSync('src/languages.json', 'utf8')).map(([slug]) => slug);
 
 const get = async (url) => {
   const res = await fetch(url);
@@ -18,6 +22,16 @@ const ratings = new Map(
   }),
 );
 
+const languages = new Map(
+  JSON.parse(await get(DETAILS)).map(({ data: { question: q } }) => [
+    Number(q.questionFrontendId),
+    (q.codeSnippets ?? []).reduce((mask, s) => {
+      const bit = LANGUAGES.indexOf(s.langSlug);
+      return bit < 0 ? mask : mask | (1 << bit);
+    }, 0),
+  ]),
+);
+
 const problems = questions.map((q) => ({
   id: Number(q.frontendQuestionId),
   title: q.title,
@@ -26,6 +40,7 @@ const problems = questions.map((q) => ({
   rating: ratings.get(q.titleSlug) ?? null,
   acceptance: Math.round(q.acRate * 10) / 10,
   premium: q.paidOnly,
+  langs: languages.get(Number(q.frontendQuestionId)) ?? 0,
   topics: q.topicTags.map((t) => t.name),
 }));
 

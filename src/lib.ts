@@ -1,7 +1,8 @@
+import languages from './languages.json';
 export type Difficulty = 'Easy' | 'Medium' | 'Hard';
 export interface Problem {
   id: number; title: string; slug: string; difficulty: Difficulty;
-  rating: number | null; acceptance: number; premium: boolean; topics: string[];
+  rating: number | null; acceptance: number; premium: boolean; topics: string[]; langs: number;
 }
 
 export const REPO = 'Sriragbadveti/Daily-DSA';
@@ -76,10 +77,32 @@ export async function fetchCommitDates(): Promise<string[]> {
   return dates;
 }
 
-/** LeetCode-style topic filter: any/all of the picked topics, either matching ("is") or excluding ("is not"). */
-export function matchesTopics(problem: Problem, picked: string[], all: boolean, exclude: boolean) {
-  if (!picked.length) return true;
-  const has = (t: string) => problem.topics.includes(t);
-  const hit = all ? picked.every(has) : picked.some(has);
-  return exclude ? !hit : hit;
+export interface FilterState {
+  all: boolean;
+  status: string; statusNot: boolean;
+  difficulty: string; difficultyNot: boolean;
+  topics: string[]; topicsNot: boolean;
+  language: string; languageNot: boolean;
+  premium: boolean;
+}
+
+export const EMPTY: FilterState = {
+  all: true, status: '', statusNot: false, difficulty: '', difficultyNot: false,
+  topics: [], topicsNot: false, language: '', languageNot: false, premium: false,
+};
+
+const LANGUAGE_BIT = new Map(languages.map(([slug], i) => [slug, 1 << i]));
+
+/** As on LeetCode: "Match All/Any" joins the filter rows that are set; each row can be "is" or "is not". */
+export function matches(problem: Problem, f: FilterState, solved: Set<string>) {
+  const rows: boolean[] = [];
+  if (f.status) rows.push(((f.status === 'Solved') === solved.has(problem.slug)) !== f.statusNot);
+  if (f.difficulty) rows.push((problem.difficulty === f.difficulty) !== f.difficultyNot);
+  if (f.topics.length) {
+    const has = (t: string) => problem.topics.includes(t);
+    rows.push((f.all ? f.topics.every(has) : f.topics.some(has)) !== f.topicsNot);
+  }
+  if (f.language) rows.push(Boolean(problem.langs & (LANGUAGE_BIT.get(f.language) ?? 0)) !== f.languageNot);
+  if (!rows.length) return true;
+  return f.all ? rows.every(Boolean) : rows.some(Boolean);
 }

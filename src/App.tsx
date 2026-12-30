@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Problem, fetchCommitDates, fetchSolved, linkTo, matchesTopics, pickProblem, ratingOf, startingRating, streak } from './lib';
+import { Problem, fetchCommitDates, fetchSolved, linkTo, matches, EMPTY, FilterState, pickProblem, ratingOf, startingRating, streak } from './lib';
 import Practice, { Attempt, Result } from './Practice';
 import { useStored } from './useStored';
 import { useCountUp } from './useCountUp';
-import Filters, { EMPTY, FilterState } from './Filters';
+import Filters from './Filters';
 import { TOPICS } from './topics';
 
 const PAGE = 50;
@@ -17,6 +17,8 @@ export default function App() {
   const [attempt, setAttempt] = useStored<Attempt | null>('attempt', null);
   const [history, setHistory] = useStored<Result[]>('history', []);
   const [filters, setFilters] = useStored<FilterState>('filters', EMPTY);
+  // Filters saved before a new row existed lack its fields.
+  const shownFilters = useMemo(() => ({ ...EMPTY, ...filters }), [filters]);
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [sort, setSort] = useState('id');
@@ -45,24 +47,19 @@ export default function App() {
     return { name, total: list.length, done: list.filter((p) => solved.has(p.slug)).length };
   }), [problems, solved]);
 
-  const inTopics = useMemo(
-    () => problems.filter((p) => matchesTopics(p, filters.topics, filters.all, filters.topicsNot)),
-    [problems, filters]);
+  const filtered = useMemo(
+    () => problems.filter((p) => matches(p, shownFilters, solved) && (shownFilters.premium || !p.premium)),
+    [problems, shownFilters, solved]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const { difficulty, difficultyNot, status, statusNot, premium } = filters;
-    const list = inTopics.filter((p) =>
-      (!difficulty || (p.difficulty === difficulty) !== difficultyNot) &&
-      (!status || ((status === 'Solved') === solved.has(p.slug)) !== statusNot) &&
-      (premium || !p.premium) &&
-      (!q || p.title.toLowerCase().includes(q) || String(p.id) === q));
+    const list = filtered.filter((p) => !q || p.title.toLowerCase().includes(q) || String(p.id) === q);
     return list.sort((a, b) =>
       sort === 'easiest' ? ratingOf(a) - ratingOf(b)
         : sort === 'hardest' ? ratingOf(b) - ratingOf(a)
         : sort === 'acceptance' ? b.acceptance - a.acceptance
         : a.id - b.id);
-  }, [inTopics, filters, query, sort, solved]);
+  }, [filtered, query, sort]);
 
   useEffect(() => setPage(0), [filters, query, sort]);
 
@@ -78,11 +75,11 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  const pool = inTopics.filter((p) => !filters.difficulty || (p.difficulty === filters.difficulty) !== filters.difficultyNot);
   const shownRating = useCountUp(rating);
   const shownSolved = useCountUp(solved.size);
   const shownStreak = useCountUp(streak(dates));
-  const active = (filters.topics.length ? 1 : 0) + (filters.status ? 1 : 0) + (filters.difficulty ? 1 : 0);
+  const { topics, status, difficulty, language } = shownFilters;
+  const active = [topics.length, status, difficulty, language].filter(Boolean).length;
 
   return (
     <main>
@@ -108,7 +105,7 @@ export default function App() {
             setAttempt(null);
           }} />
       ) : (
-        <button className="primary pick" onClick={() => start(pickProblem(pool, solved, rating))}>
+        <button className="primary pick" onClick={() => start(pickProblem(filtered, solved, rating))}>
           Pick one for me <span>→</span>
         </button>
       )}
@@ -143,7 +140,7 @@ export default function App() {
           Filters{active ? ` (${active})` : ''}
         </button>
       </div>
-      {open && <Filters value={filters} onChange={setFilters} />}
+      {open && <Filters value={shownFilters} onChange={setFilters} />}
 
       <p className="muted">{rows.length} problems</p>
       <ul className="list" key={`${page}-${sort}-${JSON.stringify(filters)}`}>

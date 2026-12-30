@@ -1,18 +1,7 @@
 import { useState } from 'react';
 import { TOPICS } from './topics';
-
-export interface FilterState {
-  all: boolean;
-  status: string; statusNot: boolean;
-  difficulty: string; difficultyNot: boolean;
-  topics: string[]; topicsNot: boolean;
-  premium: boolean;
-}
-
-export const EMPTY: FilterState = {
-  all: true, status: '', statusNot: false, difficulty: '', difficultyNot: false,
-  topics: [], topicsNot: false, premium: false,
-};
+import { EMPTY, FilterState } from './lib';
+import languages from './languages.json';
 
 function IsNot({ label, not, onChange }: { label: string; not: boolean; onChange: (not: boolean) => void }) {
   return (
@@ -38,7 +27,7 @@ export default function Filters({ value, onChange }: { value: FilterState; onCha
           <option value="all">All</option>
           <option value="any">Any</option>
         </select>
-        <span>of the selected topics</span>
+        <span>filters below</span>
       </div>
       <div className="frow">
         <label>Status</label>
@@ -77,6 +66,14 @@ export default function Filters({ value, onChange }: { value: FilterState; onCha
           </div>
         </div>
       )}
+      <div className="frow">
+        <label>Language</label>
+        <IsNot label="Language" not={value.languageNot} onChange={(languageNot) => set({ languageNot })} />
+        <select aria-label="Language" value={value.language} onChange={(e) => set({ language: e.target.value })}>
+          <option value="">Anything</option>
+          {languages.map(([slug, name]) => <option key={slug} value={slug}>{name}</option>)}
+        </select>
+      </div>
       <div className="frow">
         <label className="check"><input type="checkbox" checked={value.premium} onChange={(e) => set({ premium: e.target.checked })} /> Show Premium</label>
         <button className="reset" onClick={() => onChange(EMPTY)}>↺ Reset</button>
