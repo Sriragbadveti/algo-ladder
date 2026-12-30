@@ -30,6 +30,7 @@ export async function push({ token, repo }, solution, fetchFn = fetch) {
     const content = toBase64(file.content);
     if (old?.content?.replace(/\n/g, '') === content) continue;
     const res = await fetchFn(url, { method: 'PUT', headers, body: JSON.stringify({ message: file.message, content, sha: old?.sha }) });
+    if (res.status === 403) throw new Error('GitHub 403: give your token Contents: Read and write');
     if (!res.ok) throw new Error(`GitHub ${res.status}: could not write ${file.path}`);
   }
 }

@@ -1,83 +1,56 @@
-import { useState } from 'react';
-import { TOPICS } from './topics';
 import { EMPTY, FilterState } from './lib';
 import languages from './languages.json';
 
-function IsNot({ label, not, onChange }: { label: string; not: boolean; onChange: (not: boolean) => void }) {
+interface Props { value: FilterState; onChange: (v: FilterState) => void }
+
+function Row({ label, not, onNot, value, onValue, options }: {
+  label: string; not: boolean; onNot: (not: boolean) => void;
+  value: string; onValue: (v: string) => void; options: string[][];
+}) {
   return (
-    <select aria-label={`${label}: is or is not`} value={not ? 'not' : 'is'} onChange={(e) => onChange(e.target.value === 'not')}>
-      <option value="is">is</option>
-      <option value="not">is not</option>
-    </select>
+    <div className="frow">
+      <span>{label}</span>
+      <select aria-label={`${label}: is or is not`} value={not ? 'not' : 'is'} onChange={(e) => onNot(e.target.value === 'not')}>
+        <option value="is">is</option>
+        <option value="not">is not</option>
+      </select>
+      <select aria-label={label} value={value} onChange={(e) => onValue(e.target.value)}>
+        <option value="">Anything</option>
+        {options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+      </select>
+    </div>
   );
 }
 
-export default function Filters({ value, onChange }: { value: FilterState; onChange: (v: FilterState) => void }) {
-  const [search, setSearch] = useState('');
-  const [openTopics, setOpenTopics] = useState(true);
+export default function Filters({ value, onChange }: Props) {
   const set = (patch: Partial<FilterState>) => onChange({ ...value, ...patch });
-  const toggle = (t: string) =>
-    set({ topics: value.topics.includes(t) ? value.topics.filter((x) => x !== t) : [...value.topics, t] });
-
   return (
-    <section className="panel filterpanel">
+    <div className="filters">
       <div className="frow">
         <span>Match</span>
         <select aria-label="Match" value={value.all ? 'all' : 'any'} onChange={(e) => set({ all: e.target.value === 'all' })}>
           <option value="all">All</option>
           <option value="any">Any</option>
         </select>
-        <span>filters below</span>
       </div>
+      <Row label="Status" not={value.statusNot} onNot={(statusNot) => set({ statusNot })}
+        value={value.status} onValue={(status) => set({ status })} options={[['Solved', 'Solved'], ['Unsolved', 'Unsolved']]} />
+      <Row label="Difficulty" not={value.difficultyNot} onNot={(difficultyNot) => set({ difficultyNot })}
+        value={value.difficulty} onValue={(difficulty) => set({ difficulty })} options={['Easy', 'Medium', 'Hard'].map((d) => [d, d])} />
+      <Row label="Language" not={value.languageNot} onNot={(languageNot) => set({ languageNot })}
+        value={value.language} onValue={(language) => set({ language })} options={languages} />
       <div className="frow">
-        <label>Status</label>
-        <IsNot label="Status" not={value.statusNot} onChange={(statusNot) => set({ statusNot })} />
-        <select aria-label="Status" value={value.status} onChange={(e) => set({ status: e.target.value })}>
-          <option value="">Anything</option>
-          <option>Solved</option>
-          <option>Unsolved</option>
+        <span>Topics</span>
+        <select aria-label="Topics: is or is not" value={value.topicsNot ? 'not' : 'is'} onChange={(e) => set({ topicsNot: e.target.value === 'not' })}>
+          <option value="is">is</option>
+          <option value="not">is not</option>
         </select>
+        <em>the ones selected above</em>
       </div>
       <div className="frow">
-        <label>Difficulty</label>
-        <IsNot label="Difficulty" not={value.difficultyNot} onChange={(difficultyNot) => set({ difficultyNot })} />
-        <select aria-label="Difficulty" value={value.difficulty} onChange={(e) => set({ difficulty: e.target.value })}>
-          <option value="">Anything</option>
-          <option>Easy</option>
-          <option>Medium</option>
-          <option>Hard</option>
-        </select>
+        <label><input type="checkbox" checked={value.premium} onChange={(e) => set({ premium: e.target.checked })} /> Show Premium</label>
+        <button className="link" onClick={() => onChange(EMPTY)}>Reset all</button>
       </div>
-      <div className="frow">
-        <label>Topics</label>
-        <IsNot label="Topics" not={value.topicsNot} onChange={(topicsNot) => set({ topicsNot })} />
-        <button className="topictoggle" aria-expanded={openTopics} onClick={() => setOpenTopics(!openTopics)}>
-          {value.topics.length ? `${value.topics.length} selected` : 'Choose topics'} <i className={openTopics ? 'chev up' : 'chev'} />
-        </button>
-      </div>
-      {openTopics && (
-        <div className="topicbox">
-          <input placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <div className="chips">
-            {TOPICS.filter((t) => t.toLowerCase().includes(search.toLowerCase())).map((t, i) => (
-              <button key={t} style={{ animationDelay: `${Math.min(i, 30) * 12}ms` }} aria-pressed={value.topics.includes(t)}
-                className={value.topics.includes(t) ? 'chip on' : 'chip'} onClick={() => toggle(t)}>{t}</button>
-            ))}
-          </div>
-        </div>
-      )}
-      <div className="frow">
-        <label>Language</label>
-        <IsNot label="Language" not={value.languageNot} onChange={(languageNot) => set({ languageNot })} />
-        <select aria-label="Language" value={value.language} onChange={(e) => set({ language: e.target.value })}>
-          <option value="">Anything</option>
-          {languages.map(([slug, name]) => <option key={slug} value={slug}>{name}</option>)}
-        </select>
-      </div>
-      <div className="frow">
-        <label className="check"><input type="checkbox" checked={value.premium} onChange={(e) => set({ premium: e.target.checked })} /> Show Premium</label>
-        <button className="reset" onClick={() => onChange(EMPTY)}>↺ Reset</button>
-      </div>
-    </section>
+    </div>
   );
 }

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Problem, fetchCommitDates, fetchSolved, linkTo, matches, EMPTY, FilterState, pickProblem, ratingOf, startingRating, streak } from './lib';
-import Practice, { Attempt, Result } from './Practice';
-import { useStored } from './useStored';
-import { useCountUp } from './useCountUp';
+import { Difficulty, EMPTY, FilterState, Problem, fetchCommitDates, fetchSolved, linkTo, matches, pickProblem, ratingOf, startingRating, streak } from './lib';
 import Filters from './Filters';
+import Practice, { Attempt, Result } from './Practice';
 import { TOPICS } from './topics';
+import { useStored } from './useStored';
 
-const PAGE = 50;
+const PAGE = 20;
+const LEVELS = ['Any', 'Easy', 'Medium', 'Hard'] as const;
 
 export default function App() {
   const [problems, setProblems] = useState<Problem[]>([]);
@@ -16,15 +16,16 @@ export default function App() {
   const [saved, setRating] = useStored<number | null>('rating', null);
   const [attempt, setAttempt] = useStored<Attempt | null>('attempt', null);
   const [history, setHistory] = useStored<Result[]>('history', []);
-  const [filters, setFilters] = useStored<FilterState>('filters', EMPTY);
-  // Filters saved before a new row existed lack its fields.
-  const shownFilters = useMemo(() => ({ ...EMPTY, ...filters }), [filters]);
-  const [open, setOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [sort, setSort] = useState('id');
-  const [query, setQuery] = useState('');
-  const [page, setPage] = useState(0);
+  const [stored, setFilters] = useStored<FilterState>('filters', EMPTY);
+  const [tab, setTab] = useStored<'topics' | 'random'>('tab', 'topics');
+  const [level, setLevel] = useStored<'Any' | Difficulty>('level', 'Any');
+  const [listing, setListing] = useState(location.hash === '#problems');
+  const [showFilters, setShowFilters] = useState(false);
+  const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState(PAGE);
   const [error, setError] = useState('');
+  // Filters saved by an earlier version may lack newer fields.
+  const filters = useMemo(() => ({ ...EMPTY, ...stored }), [stored]);
 
   async function sync() {
     setError('');
@@ -37,65 +38,47 @@ export default function App() {
   useEffect(() => {
     fetch('/problems.json').then((r) => r.json()).then(setProblems).catch(() => setError('Could not load problems'));
     sync();
+    // The hash makes the browser's Back button return from the problem list.
+    const onHash = () => setListing(location.hash === '#problems');
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
   }, []);
 
   const solved = useMemo(() => new Set([...synced, ...manual]), [synced, manual]);
   const rating = saved ?? startingRating(problems.filter((p) => solved.has(p.slug)));
-
-  const topicStats = useMemo(() => TOPICS.map((name) => {
-    const list = problems.filter((p) => p.topics.includes(name));
-    return { name, total: list.length, done: list.filter((p) => solved.has(p.slug)).length };
-  }), [problems, solved]);
-
-  const filtered = useMemo(
-    () => problems.filter((p) => matches(p, shownFilters, solved) && (shownFilters.premium || !p.premium)),
-    [problems, shownFilters, solved]);
-
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = filtered.filter((p) => !q || p.title.toLowerCase().includes(q) || String(p.id) === q);
-    return list.sort((a, b) =>
-      sort === 'easiest' ? ratingOf(a) - ratingOf(b)
-        : sort === 'hardest' ? ratingOf(b) - ratingOf(a)
-        : sort === 'acceptance' ? b.acceptance - a.acceptance
-        : a.id - b.id);
-  }, [filtered, query, sort]);
-
-  useEffect(() => setPage(0), [filters, query, sort]);
-
+  const matched = useMemo(
+    () => problems.filter((p) => matches(p, filters, solved) && (filters.premium || !p.premium)),
+    [problems, filters, solved]);
   const current = attempt && problems.find((p) => p.slug === attempt.slug);
   const toggle = (list: string[], item: string) => list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
-  const pickTopic = (t: string) => setFilters({ ...filters, topics: toggle(filters.topics, t), topicsNot: false });
 
   function start(problem: Problem | null) {
-    if (!problem) return setError('No unsolved problem left with these filters.');
+    if (!problem) return setError('No unsolved problem matches that.');
     setError('');
     setRating(rating);
     setAttempt({ slug: problem.slug, startedAt: Date.now() });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  const shownRating = useCountUp(rating);
-  const shownSolved = useCountUp(solved.size);
-  const shownStreak = useCountUp(streak(dates));
-  const { topics, status, difficulty, language } = shownFilters;
-  const active = [topics.length, status, difficulty, language].filter(Boolean).length;
+  function openList() {
+    setLimit(PAGE);
+    location.hash = 'problems';
+    scrollTo({ top: 0 });
+  }
+
+  const randomPool = level === 'Any' ? problems : problems.filter((p) => p.difficulty === level);
 
   return (
     <main>
       <header>
-        <h1><span className="logo" aria-hidden="true"><b /><b /><b /></span>AlgoLadder</h1>
-        <button className="sync" onClick={sync}>↻ Sync</button>
+        <h1>AlgoLadder</h1>
+        <button className="stats" onClick={sync} title="Sync with GitHub">
+          <span><b>{rating}</b> rating</span><span><b>{solved.size}</b> solved</span><span><b>{streak(dates)}</b> day streak</span>
+        </button>
       </header>
-
-      <dl className="stats">
-        <div className="stat violet"><dt>Rating</dt><dd>{shownRating}</dd></div>
-        <div className="stat green"><dt>Solved</dt><dd>{shownSolved}</dd></div>
-        <div className="stat orange"><dt>Day streak</dt><dd>{shownStreak}</dd></div>
-      </dl>
       {error && <p className="note">{error}</p>}
 
-      {current ? (
+      {current && (
         <Practice key={attempt!.slug} problem={current} attempt={attempt!} rating={rating} onSynced={setSynced}
           onSkip={() => setAttempt(null)}
           onDone={(score, after) => {
@@ -104,66 +87,66 @@ export default function App() {
             if (score > 0 && !solved.has(current.slug)) setManual([...manual, current.slug]);
             setAttempt(null);
           }} />
-      ) : (
-        <button className="primary pick" onClick={() => start(pickProblem(filtered, solved, rating))}>
-          Pick one for me <span>→</span>
-        </button>
-      )}
-      {!current && history[0] && (
-        <p className="muted">Last: {history[0].slug} · rating {history[0].before} → {history[0].after}</p>
       )}
 
-      <div className={expanded ? 'strip open' : 'strip'}>
-        <div className="strip-items">
-          {topicStats.map((t) => (
-            <button key={t.name} aria-pressed={filters.topics.includes(t.name)} title={`${t.done} of ${t.total} solved`}
-              className={filters.topics.includes(t.name) ? 'topic on' : 'topic'} onClick={() => pickTopic(t.name)}>
-              {t.name} <small>{t.total}</small>
-              <i style={{ width: `${t.total ? (t.done / t.total) * 100 : 0}%` }} />
-            </button>
-          ))}
+      {listing ? (
+        <div className="view" key="list">
+          <button className="link" onClick={() => { location.hash = ''; }}>← Back</button>
+          <h2>{filters.topics.length ? `${filters.topicsNot ? 'Not ' : ''}${filters.topics.join(', ')}` : 'All problems'}</h2>
+          <p className="muted">{matched.length} problems · {matched.filter((p) => solved.has(p.slug)).length} solved</p>
+          <ul className="list">
+            {matched.slice(0, limit).map((p, i) => (
+              <li key={p.slug} style={{ animationDelay: `${(i % PAGE) * 25}ms` }}>
+                <input type="checkbox" aria-label={`Solved: ${p.title}`} checked={solved.has(p.slug)} disabled={synced.includes(p.slug)}
+                  onChange={() => setManual(toggle(manual, p.slug))} />
+                <a href={linkTo(p)} target="_blank" rel="noreferrer">{p.id}. {p.title}</a>
+                <span className={p.difficulty}>{p.difficulty}</span>
+                <button className="link" onClick={() => start(p)}>Time me</button>
+              </li>
+            ))}
+          </ul>
+          {limit < matched.length && <button className="ghost" onClick={() => setLimit(limit + PAGE)}>Show more</button>}
         </div>
-        <button className="expand" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? 'Collapse' : 'Expand'} <i className={expanded ? 'chev up' : 'chev'} />
-        </button>
-      </div>
+      ) : (
+        <div className="view" key="home">
+          <nav className={`on-${tab}`}>
+            <button aria-pressed={tab === 'topics'} onClick={() => setTab('topics')}>Topics</button>
+            <button aria-pressed={tab === 'random'} onClick={() => setTab('random')}>Random</button>
+          </nav>
 
-      <div className="row toolbar">
-        <input placeholder="Search questions" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="id">By number</option>
-          <option value="easiest">Easiest first</option>
-          <option value="hardest">Hardest first</option>
-          <option value="acceptance">By acceptance</option>
-        </select>
-        <button className={open || active ? 'filterbtn on' : 'filterbtn'} aria-expanded={open} onClick={() => setOpen(!open)}>
-          Filters{active ? ` (${active})` : ''}
-        </button>
-      </div>
-      {open && <Filters value={shownFilters} onChange={setFilters} />}
-
-      <p className="muted">{rows.length} problems</p>
-      <ul className="list" key={`${page}-${sort}-${JSON.stringify(filters)}`}>
-        {rows.slice(page * PAGE, (page + 1) * PAGE).map((p, i) => (
-          <li key={p.slug} style={{ animationDelay: `${Math.min(i, 15) * 30}ms` }} className={solved.has(p.slug) ? 'done' : ''}>
-            <input type="checkbox" aria-label={`Solved: ${p.title}`} checked={solved.has(p.slug)} disabled={synced.includes(p.slug)}
-              onChange={() => setManual(toggle(manual, p.slug))} />
-            <div className="name">
-              <a href={linkTo(p)} target="_blank" rel="noreferrer">{p.id}. {p.title}</a>{p.premium && ' 🔒'}
-              <div className="muted">{p.topics.filter((t) => TOPICS.includes(t)).join(' · ')}</div>
+          {tab === 'topics' ? (
+            <div className="view" key="topics">
+              <input className="search" placeholder="Search topics" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <div className="chips">
+                {TOPICS.filter((t) => t.toLowerCase().includes(search.toLowerCase())).map((t) => (
+                  <button key={t} className="chip" aria-pressed={filters.topics.includes(t)}
+                    onClick={() => setFilters({ ...filters, topics: toggle(filters.topics, t) })}>{t}</button>
+                ))}
+              </div>
+              <button className="link" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+                {showFilters ? 'Hide filters' : 'More filters'}
+              </button>
+              {showFilters && <Filters value={filters} onChange={setFilters} />}
+              <div className="bar">
+                {filters.topics.length > 0 && <button className="link" onClick={() => setFilters({ ...filters, topics: [] })}>Clear {filters.topics.length}</button>}
+                <button className="ghost" onClick={() => start(pickProblem(matched, solved, rating))}>Random from these</button>
+                <button className="primary" onClick={openList}>View {matched.length} problems</button>
+              </div>
             </div>
-            <span className={`badge ${p.difficulty}`}>{p.difficulty}</span>
-            <span className="num">{p.rating ?? `~${ratingOf(p)}`}</span>
-            <span className="num acc">{p.acceptance}%</span>
-            <button onClick={() => start(p)}>Time me</button>
-          </li>
-        ))}
-      </ul>
-      <div className="row pager">
-        <button disabled={page === 0} onClick={() => setPage(page - 1)}>← Previous</button>
-        <span className="muted">Page {page + 1} of {Math.max(1, Math.ceil(rows.length / PAGE))}</span>
-        <button disabled={(page + 1) * PAGE >= rows.length} onClick={() => setPage(page + 1)}>Next →</button>
-      </div>
+          ) : (
+            <div className="view random" key="random">
+              <p className="muted">An unsolved problem close to your rating.</p>
+              <div className="levels">
+                {LEVELS.map((l) => <button key={l} aria-pressed={level === l} onClick={() => setLevel(l)}>{l}</button>)}
+              </div>
+              <button className="primary big" onClick={() => start(pickProblem(randomPool, solved, rating, attempt?.slug))}>
+                {current ? 'Try another' : 'Give me a problem'}
+              </button>
+              {history[0] && <p className="muted">Last: {history[0].slug} · {history[0].before} → {history[0].after}</p>}
+            </div>
+          )}
+        </div>
+      )}
     </main>
   );
 }
