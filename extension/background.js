@@ -1,9 +1,16 @@
 import { push } from './github.js';
+import { getRatings } from './ratings.js';
 
 let queue = Promise.resolve(); // one push at a time, so commits don't collide
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg.type !== 'solved' || sender.id !== chrome.runtime.id) return;
+  if (sender.id !== chrome.runtime.id) return;
+  if (msg.type === 'ratings') {
+    getRatings(chrome.storage.local)
+      .then((ratings) => reply({ ok: true, ratings }), (e) => reply({ ok: false, error: e.message }));
+    return true;
+  }
+  if (msg.type !== 'solved') return;
   queue = queue.then(async () => {
     try {
       const settings = await chrome.storage.local.get(['token', 'repo']);

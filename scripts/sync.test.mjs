@@ -1,3 +1,4 @@
+import { getRatings } from '../extension/ratings.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -53,4 +54,15 @@ test('every listed topic exists in the problem data', () => {
   const listed = [...readFileSync(new URL('../src/topics.ts', import.meta.url), 'utf8').split('[')[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   assert.equal(listed.length, 73);
   assert.deepEqual(listed.filter((t) => !known.has(t)), []);
+});
+
+test('ratings are parsed, cached for a day and kept if a refresh fails', async () => {
+  const text = 'Rating\tID\tTitle\tTitle ZH\tTitle Slug\n' + Array.from({ length: 1200 }, (_, i) => `1500.6\t${i}\tT\tT\tp-${i}\tc\tQ1`).join('\n');
+  let saved = {}, calls = 0;
+  const storage = { get: async () => saved, set: async (v) => { saved = v; } };
+  const ok = async () => { calls++; return { ok: true, text: async () => text }; };
+  assert.equal((await getRatings(storage, ok, 1000))['p-0'], 1501);
+  await getRatings(storage, ok, 2000);
+  assert.equal(calls, 1);
+  assert.equal((await getRatings(storage, async () => ({ ok: false, status: 500 }), 1000 + 2 * 86400000))['p-5'], 1501);
 });
